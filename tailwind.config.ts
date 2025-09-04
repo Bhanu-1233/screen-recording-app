@@ -18,6 +18,20 @@ export default {
 			}
 		},
 		extend: {
+			backgroundImage: {
+				'gradient-primary': 'var(--gradient-primary)',
+				'gradient-recording': 'var(--gradient-recording)',
+				'gradient-glass': 'var(--gradient-glass)',
+			},
+			boxShadow: {
+				'recording': 'var(--shadow-recording)',
+				'primary-glow': 'var(--shadow-primary)',
+				'glass': 'var(--shadow-glass)',
+			},
+			transitionTimingFunction: {
+				'smooth': 'var(--transition-smooth)',
+				'bounce': 'var(--transition-bounce)',
+			},
 			colors: {
 				border: 'hsl(var(--border))',
 				input: 'hsl(var(--input))',
@@ -27,6 +41,14 @@ export default {
 				primary: {
 					DEFAULT: 'hsl(var(--primary))',
 					foreground: 'hsl(var(--primary-foreground))'
+				},
+				recording: {
+					DEFAULT: 'hsl(var(--recording))',
+					foreground: 'hsl(var(--recording-foreground))'
+				},
+				processing: {
+					DEFAULT: 'hsl(var(--processing))',
+					foreground: 'hsl(var(--processing-foreground))'
 				},
 				secondary: {
 					DEFAULT: 'hsl(var(--secondary))',
