@@ -1,42 +1,42 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Play, Download, Calendar, HardDrive } from 'lucide-react';
+import { Play, Download, Calendar, HardDrive, RefreshCw } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 
 interface Recording {
   id: string;
   filename: string;
   size: number;
-  createdAt: Date;
-  url: string;
+  created_at: string;
+  file_url: string;
+  duration?: number;
 }
 
-// Mock data for demonstration
-const mockRecordings: Recording[] = [
-  {
-    id: '1',
-    filename: 'Screen Recording 2024-01-15',
-    size: 25600000, // 25.6 MB
-    createdAt: new Date('2024-01-15T10:30:00'),
-    url: '#'
-  },
-  {
-    id: '2', 
-    filename: 'Demo Presentation',
-    size: 42300000, // 42.3 MB
-    createdAt: new Date('2024-01-14T15:45:00'),
-    url: '#'
-  },
-  {
-    id: '3',
-    filename: 'Tutorial Recording',
-    size: 18900000, // 18.9 MB
-    createdAt: new Date('2024-01-13T09:15:00'),
-    url: '#'
-  }
-];
 
 const RecordingsList = () => {
+  const [recordings, setRecordings] = useState<Recording[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const fetchRecordings = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('recordings')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setRecordings(data || []);
+    } catch (error) {
+      console.error('Error fetching recordings:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchRecordings();
+  }, []);
   const formatFileSize = (bytes: number) => {
     const units = ['B', 'KB', 'MB', 'GB'];
     let size = bytes;
@@ -50,7 +50,8 @@ const RecordingsList = () => {
     return `${size.toFixed(1)} ${units[unitIndex]}`;
   };
 
-  const formatDate = (date: Date) => {
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
@@ -64,18 +65,29 @@ const RecordingsList = () => {
     <div className="min-h-screen bg-background p-6 pt-24">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-            Your Recordings
-          </h1>
-          <p className="text-muted-foreground mt-2">
-            Manage and view your recorded content
-          </p>
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-4xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+              Your Recordings
+            </h1>
+            <p className="text-muted-foreground mt-2">
+              Manage and view your recorded content
+            </p>
+          </div>
+          <Button onClick={fetchRecordings} variant="outline" size="sm" disabled={isLoading}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
         </div>
 
         {/* Recordings Grid */}
         <div className="space-y-4">
-          {mockRecordings.length === 0 ? (
+      {isLoading ? (
+        <div className="text-center py-12">
+          <div className="animate-spin mx-auto h-8 w-8 border-4 border-primary border-t-transparent rounded-full mb-4"></div>
+          <p className="text-muted-foreground">Loading recordings...</p>
+        </div>
+      ) : recordings.length === 0 ? (
             <Card className="p-12 text-center bg-gradient-glass border-glass-border backdrop-blur-xl shadow-glass">
               <div className="space-y-4">
                 <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto">
@@ -88,7 +100,7 @@ const RecordingsList = () => {
               </div>
             </Card>
           ) : (
-            mockRecordings.map((recording) => (
+            recordings.map((recording) => (
               <Card key={recording.id} className="p-6 bg-gradient-glass border-glass-border backdrop-blur-xl shadow-glass hover:shadow-primary-glow transition-all duration-300">
                 <div className="flex items-center justify-between">
                   {/* Recording Info */}
@@ -101,7 +113,7 @@ const RecordingsList = () => {
                       </div>
                       <div className="flex items-center gap-1">
                         <Calendar className="h-4 w-4" />
-                        {formatDate(recording.createdAt)}
+                        {formatDate(recording.created_at)}
                       </div>
                     </div>
                   </div>
@@ -111,6 +123,7 @@ const RecordingsList = () => {
                     <Button
                       size="sm"
                       className="bg-gradient-primary hover:shadow-primary-glow"
+                      onClick={() => recording.file_url && window.open(recording.file_url, '_blank')}
                     >
                       <Play className="h-4 w-4 mr-2" />
                       Play
@@ -119,6 +132,16 @@ const RecordingsList = () => {
                       variant="outline"
                       size="sm"
                       className="border-accent text-accent hover:bg-accent hover:text-accent-foreground"
+                      onClick={() => {
+                        if (recording.file_url) {
+                          const a = document.createElement('a');
+                          a.href = recording.file_url;
+                          a.download = recording.filename;
+                          document.body.appendChild(a);
+                          a.click();
+                          document.body.removeChild(a);
+                        }
+                      }}
                     >
                       <Download className="h-4 w-4 mr-2" />
                       Download
@@ -139,16 +162,16 @@ const RecordingsList = () => {
         </div>
 
         {/* Stats */}
-        {mockRecordings.length > 0 && (
+        {recordings.length > 0 && (
           <Card className="mt-8 p-6 bg-gradient-glass border-glass-border backdrop-blur-xl shadow-glass">
             <div className="flex justify-between items-center text-center">
               <div>
-                <p className="text-2xl font-bold text-primary">{mockRecordings.length}</p>
+                <p className="text-2xl font-bold text-primary">{recordings.length}</p>
                 <p className="text-sm text-muted-foreground">Total Recordings</p>
               </div>
               <div>
                 <p className="text-2xl font-bold text-accent">
-                  {formatFileSize(mockRecordings.reduce((sum, r) => sum + r.size, 0))}
+                  {formatFileSize(recordings.reduce((sum, r) => sum + r.size, 0))}
                 </p>
                 <p className="text-sm text-muted-foreground">Total Size</p>
               </div>

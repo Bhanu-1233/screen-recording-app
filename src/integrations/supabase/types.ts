@@ -14,7 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      recordings: {
+        Row: {
+          created_at: string | null
+          duration: number | null
+          file_path: string
+          file_url: string | null
+          filename: string
+          id: string
+          size: number
+        }
+        Insert: {
+          created_at?: string | null
+          duration?: number | null
+          file_path: string
+          file_url?: string | null
+          filename: string
+          id?: string
+          size: number
+        }
+        Update: {
+          created_at?: string | null
+          duration?: number | null
+          file_path?: string
+          file_url?: string | null
+          filename?: string
+          id?: string
+          size?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

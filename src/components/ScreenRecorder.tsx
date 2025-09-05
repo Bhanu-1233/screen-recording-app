@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Play, Square, Download, Upload, Mic, MicOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 
 type RecordingState = 'idle' | 'recording' | 'stopped' | 'processing';
 
@@ -147,21 +148,6 @@ const ScreenRecorder = () => {
     }
   }, [recordedBlob, toast]);
 
-  const uploadRecording = useCallback(async () => {
-    if (recordedBlob) {
-      setState('processing');
-      // TODO: Implement Supabase upload
-      
-      setTimeout(() => {
-        setState('stopped');
-        toast({
-          title: "Upload successful",
-          description: "Your recording has been saved to the cloud"
-        });
-      }, 2000);
-    }
-  }, [recordedBlob, toast]);
-
   const resetRecording = useCallback(() => {
     setRecordedBlob(null);
     setRecordingTime(0);
@@ -171,6 +157,65 @@ const ScreenRecorder = () => {
       videoPreviewRef.current.src = '';
     }
   }, []);
+
+  const uploadRecording = useCallback(async () => {
+    if (!recordedBlob) return;
+
+    setState('processing');
+    
+    try {
+      // Generate unique filename
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const filename = `recording-${timestamp}.webm`;
+      
+      // Upload file to Supabase storage
+      const { data: fileData, error: uploadError } = await supabase.storage
+        .from('recordings')
+        .upload(filename, recordedBlob, {
+          contentType: 'video/webm',
+          upsert: false
+        });
+
+      if (uploadError) throw uploadError;
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from('recordings')
+        .getPublicUrl(filename);
+
+      // Save metadata to database
+      const { error: dbError } = await supabase
+        .from('recordings')
+        .insert({
+          filename: filename,
+          size: recordedBlob.size,
+          duration: Math.floor(recordingTime),
+          file_path: fileData.path,
+          file_url: publicUrl
+        });
+
+      if (dbError) throw dbError;
+
+      setState('idle');
+      toast({
+        title: "Upload successful!",
+        description: "Your recording has been saved to the cloud.",
+      });
+      
+      // Reset recording state after successful upload
+      resetRecording();
+      
+    } catch (error) {
+      console.error('Upload error:', error);
+      setState('stopped');
+      toast({
+        title: "Upload failed",
+        description: "There was an error uploading your recording.",
+        variant: "destructive"
+      });
+    }
+  }, [recordedBlob, recordingTime, resetRecording, toast]);
+
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-6">
